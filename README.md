@@ -5,7 +5,10 @@ Capture screenshots of any public domain. Works as a standalone utility, a Next.
 ## Install
 
 ```bash
-npm install domain-screenshot-tool
+git clone https://github.com/hijacker-mills/domain-screenshot-tool.git
+cd domain-screenshot-tool
+npm install
+npm run build
 ```
 
 ---
@@ -14,10 +17,11 @@ npm install domain-screenshot-tool
 
 ### 1. Next.js route handler (drop-in)
 
-Create `app/api/screenshot/route.ts` in your Next.js project:
+Copy `src/next/index.ts` into your Next.js project or import directly after building:
 
 ```ts
-export { GET, POST, DELETE } from "domain-screenshot-tool/next";
+// app/api/screenshot/route.ts
+export { GET, POST, DELETE } from "./domain-screenshot-tool/src/next";
 ```
 
 Add to `next.config.mjs`:
@@ -35,7 +39,7 @@ Set in `.env.local`:
 SCREENSHOT_API_KEY=your-secret-key
 ```
 
-Add to `vercel.json` (needed for Vercel's timeout limit):
+Add to `vercel.json` (required for Vercel — extends the default 10s function timeout):
 
 ```json
 {
@@ -48,17 +52,17 @@ Add to `vercel.json` (needed for Vercel's timeout limit):
 **API:**
 
 ```bash
-# Capture
+# Capture a screenshot
 curl -X POST https://your-app.com/api/screenshot \
   -H "Authorization: Bearer your-secret-key" \
   -H "Content-Type: application/json" \
   -d '{"url": "https://example.com"}'
 
-# Get cached
+# Get cached screenshot
 curl "https://your-app.com/api/screenshot?url=https://example.com" \
   -H "Authorization: Bearer your-secret-key"
 
-# Delete cache
+# Delete from cache
 curl -X DELETE "https://your-app.com/api/screenshot?url=https://example.com" \
   -H "Authorization: Bearer your-secret-key"
 ```
@@ -68,18 +72,18 @@ curl -X DELETE "https://your-app.com/api/screenshot?url=https://example.com" \
 ### 2. Utility functions
 
 ```ts
-import { screenshotUrl, assertSafeUrl, SSRFError } from "domain-screenshot-tool";
+import { screenshotUrl, assertSafeUrl, SSRFError } from "./src";
 
-// SSRF check before screenshotting untrusted input
+// Validate URL is safe before screenshotting untrusted input
 await assertSafeUrl("https://example.com");
 
 const dataUri = await screenshotUrl("https://example.com", {
-  width: 1280,
-  height: 800,
-  quality: 75,   // JPEG quality
-  timeout: 8000, // ms
+  width: 1280,   // viewport width (default: 1280)
+  height: 800,   // viewport height (default: 800)
+  quality: 75,   // JPEG quality 0-100 (default: 75)
+  timeout: 8000, // page load timeout in ms (default: 8000)
 });
-// → "data:image/jpeg;base64,..."
+// returns "data:image/jpeg;base64,..."
 ```
 
 ---
@@ -87,14 +91,24 @@ const dataUri = await screenshotUrl("https://example.com", {
 ### 3. CLI
 
 ```bash
-npx screenshot-domain example.com
-npx screenshot-domain example.com --output ./shot.jpg --width 1440 --quality 90
+node dist/cli.js example.com
+node dist/cli.js example.com --output ./shot.jpg --width 1440 --quality 90
 ```
+
+**Options:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--output` | `<domain>.jpg` | Output file path |
+| `--width` | `1280` | Viewport width in px |
+| `--height` | `800` | Viewport height in px |
+| `--quality` | `75` | JPEG quality (0–100) |
+| `--timeout` | `8000` | Page load timeout in ms |
 
 ---
 
 ## Security
 
-- All URLs are validated against private IP ranges (RFC-1918, loopback, link-local, AWS metadata) before any browser is launched.
-- Fonts and media are blocked to reduce capture time.
-- The Next.js handler requires a bearer token (`SCREENSHOT_API_KEY`) — set it, or your endpoint is public.
+- All URLs are checked against private IP ranges (RFC-1918, loopback, link-local, AWS metadata endpoint) before any browser is launched — prevents SSRF attacks.
+- Fonts and media are blocked during capture to reduce screenshot time.
+- The Next.js handler requires a bearer token (`SCREENSHOT_API_KEY`) — always set this in production.
